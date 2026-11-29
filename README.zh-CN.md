@@ -113,7 +113,7 @@ npx @futuretea/rancher-mcp-server@latest --help
 | Option | Description | Default |
 |--------|-------------|---------|
 | `--config` | 配置文件路径（YAML） | |
-| `--host` | HTTP/SSE 监听主机名或 IP 地址 | `127.0.0.1` |
+| `--listen` | HTTP/SSE 监听主机名或 IP 地址 | `127.0.0.1` |
 | `--port` | HTTP/SSE 模式端口（0 = stdio 模式） | `0` |
 | `--sse-base-url` | SSE 端点的公开基础 URL | |
 | `--log-level` | 日志级别（0-9） | `5` |
@@ -146,7 +146,7 @@ npx @futuretea/rancher-mcp-server@latest --help
 创建 `config.yaml`：
 
 ```yaml
-host: 127.0.0.1
+listen: 127.0.0.1
 port: 0  # 0 for stdio, or set a port like 8080 for HTTP/SSE
 
 log_level: 5
@@ -238,7 +238,7 @@ rancher-mcp-server --config ./config.yaml
 使用 `RANCHER_MCP_` 前缀，单词间用下划线连接：
 
 ```shell
-RANCHER_MCP_HOST=127.0.0.1
+RANCHER_MCP_LISTEN=127.0.0.1
 RANCHER_MCP_PORT=8080
 RANCHER_MCP_RANCHER_SERVER_URL=https://rancher.example.com
 RANCHER_MCP_RANCHER_TOKEN=your-token
@@ -307,9 +307,9 @@ rancher-mcp-server --port 8080 \
   --rancher-token your-token
 ```
 
-二进制默认监听 `127.0.0.1`，本机 MCP 客户端可以使用静态 Rancher 凭据，其他机器无法通过该地址访问服务。原先依赖所有网卡的部署可显式传入 `--host 0.0.0.0`。IPv6 回环地址用 `--host ::1`。端口 `0` 仍启用 stdio。
+二进制默认监听 `127.0.0.1`，本机 MCP 客户端可以使用静态 Rancher 凭据，其他机器无法通过该地址访问服务。原先依赖所有网卡的部署可显式传入 `--listen 0.0.0.0`。也可指定任意非空主机名或 IP 地址，例如 IPv6 回环地址 `--listen ::1`。YAML 空值（`listen:`）在没有命令行或环境变量覆盖时使用默认值。HTTP 模式会拒绝空字符串（`listen: ''`）。端口 `0` 仍启用 stdio。
 
-Docker 镜像设置了 `RANCHER_MCP_HOST=0.0.0.0`，以保持端口映射可用。要将端口仅发布到宿主机回环地址，使用 `-p 127.0.0.1:8080:8080` 并传入 `--port 8080`。镜像环境变量优先于挂载的 YAML 配置，可以通过 `--host` 或 `-e RANCHER_MCP_HOST=...` 覆盖。
+Docker 镜像设置了 `RANCHER_MCP_LISTEN=0.0.0.0`，以保持端口映射可用。要将端口仅发布到宿主机回环地址，使用 `-p 127.0.0.1:8080:8080` 并传入 `--port 8080`。镜像环境变量优先于挂载的 YAML 配置，可以通过 `--listen` 或 `-e RANCHER_MCP_LISTEN=...` 覆盖。
 
 使用静态凭据时，MCP 初始化、工具发现和 HTTP 端口监听均可在 Rancher 离线时完成。首次 Rancher 工具调用或健康检查会加载 Norman API schema，失败后下次调用可重试。`/healthz` 用 HTTP 200 表示进程存活，并在一秒内检查 Rancher。连接失败的状态和原因在 `capabilities.rancher.available` 与 `reason` 字段中。逐请求认证模式下，健康检查没有调用者凭据，只报告配置就绪状态。
 

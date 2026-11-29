@@ -33,7 +33,7 @@ func TestServeHealthEndpoint(t *testing.T) {
 	})
 
 	cfg := &config.StaticConfig{
-		Host:     listener.Addr().(*net.TCPAddr).IP.String(),
+		Listen:   listener.Addr().(*net.TCPAddr).IP.String(),
 		Port:     listener.Addr().(*net.TCPAddr).Port,
 		LogLevel: 0,
 	}

@@ -113,7 +113,7 @@ npx @futuretea/rancher-mcp-server@latest --help
 | Option | Description | Default |
 |--------|-------------|---------|
 | `--config` | Config file path (YAML) | |
-| `--host` | HTTP/SSE listen host or IP address | `127.0.0.1` |
+| `--listen` | HTTP/SSE listen host or IP address | `127.0.0.1` |
 | `--port` | Port for HTTP/SSE mode (0 = stdio mode) | `0` |
 | `--sse-base-url` | Public base URL for SSE endpoint | |
 | `--log-level` | Log level (0-9) | `5` |
@@ -146,7 +146,7 @@ npx @futuretea/rancher-mcp-server@latest --help
 Create `config.yaml`:
 
 ```yaml
-host: 127.0.0.1
+listen: 127.0.0.1
 port: 0  # 0 for stdio, or set a port like 8080 for HTTP/SSE
 
 log_level: 5
@@ -288,7 +288,7 @@ rancher-mcp-server --allowed-namespaces '{"c-abc12":["default","app"]}'
 Use `RANCHER_MCP_` prefix with underscores:
 
 ```shell
-RANCHER_MCP_HOST=127.0.0.1
+RANCHER_MCP_LISTEN=127.0.0.1
 RANCHER_MCP_PORT=8080
 RANCHER_MCP_RANCHER_SERVER_URL=https://rancher.example.com
 RANCHER_MCP_RANCHER_TOKEN=your-token
@@ -324,13 +324,16 @@ rancher-mcp-server --port 8080 \
 
 The binary defaults to `127.0.0.1` so local MCP clients can use static Rancher
 credentials without exposing the server to other machines. For a deployment
-that previously relied on all interfaces, pass `--host 0.0.0.0`. Use
-`--host ::1` for IPv6 loopback. Port `0` still selects stdio.
+that previously relied on all interfaces, pass `--listen 0.0.0.0`. Use
+`--listen ::1` for IPv6 loopback. You can specify any non-empty hostname or IP
+address. A YAML null (`listen:`) uses the default when no flag or environment
+variable overrides it. HTTP mode rejects an empty string (`listen: ''`).
+Port `0` still selects stdio.
 
-The Docker image sets `RANCHER_MCP_HOST=0.0.0.0` so published ports remain
+The Docker image sets `RANCHER_MCP_LISTEN=0.0.0.0` so published ports remain
 reachable. To publish only on the Docker host's loopback interface, use
-`-p 127.0.0.1:8080:8080` with `--port 8080`. Inside the container, `--host`
-or `-e RANCHER_MCP_HOST=...` overrides the image setting, which takes
+`-p 127.0.0.1:8080:8080` with `--port 8080`. Inside the container, `--listen`
+or `-e RANCHER_MCP_LISTEN=...` overrides the image setting, which takes
 precedence over a mounted YAML file.
 
 With static credentials, MCP initialization, tool discovery and the HTTP

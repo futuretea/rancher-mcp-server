@@ -17,14 +17,14 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// DefaultHost limits HTTP/SSE access to the local machine.
-const DefaultHost = "127.0.0.1"
+// DefaultListen limits HTTP/SSE access to the local machine.
+const DefaultListen = "127.0.0.1"
 
 // StaticConfig represents the static configuration for the Rancher MCP Server
 type StaticConfig struct {
 	// Server configuration
-	Host string `mapstructure:"host"`
-	Port int    `mapstructure:"port"`
+	Listen string `mapstructure:"listen"`
+	Port   int    `mapstructure:"port"`
 
 	SSEBaseURL string `mapstructure:"sse_base_url"`
 
@@ -229,6 +229,7 @@ func (c *StaticConfig) hasStaticCredentials() bool {
 func LoadConfig(configPath string) (*StaticConfig, error) {
 	// Use the global viper instance to access bound command-line flags
 	v := viper.GetViper()
+	v.SetDefault("listen", DefaultListen)
 
 	// Set configuration file if provided
 	if configPath != "" {
@@ -255,6 +256,10 @@ func LoadConfig(configPath string) (*StaticConfig, error) {
 	config := &StaticConfig{}
 	if err := v.Unmarshal(config); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+	}
+	config.Listen = strings.TrimSpace(config.Listen)
+	if config.Port > 0 && config.Listen == "" {
+		return nil, fmt.Errorf("listen must be set when port is non-zero")
 	}
 	if configPath != "" && !allowedNamespacesOverridden {
 		config.AllowedNamespaces, err = allowedNamespacesFromYAML(configPath)
@@ -355,5 +360,5 @@ func (c *StaticConfig) GetPortString() string {
 	if c.Port == 0 {
 		return ""
 	}
-	return net.JoinHostPort(cmp.Or(c.Host, DefaultHost), strconv.Itoa(c.Port))
+	return net.JoinHostPort(cmp.Or(c.Listen, DefaultListen), strconv.Itoa(c.Port))
 }

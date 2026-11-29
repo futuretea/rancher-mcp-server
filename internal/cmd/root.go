@@ -32,7 +32,7 @@ func bindFlags(cmd *cobra.Command) error {
 	flagBindings := map[string]string{
 		// Server configuration
 		"port":         "port",
-		"host":         "host",
+		"listen":       "listen",
 		"sse_base_url": "sse-base-url",
 		"log_level":    "log-level",
 		// Rancher configuration
@@ -113,7 +113,7 @@ for network access.`,
 	cmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file path (supports YAML)")
 
 	// Server configuration flags
-	cmd.Flags().String("host", config.DefaultHost, "Host or IP address to listen on in HTTP/SSE mode")
+	cmd.Flags().String("listen", config.DefaultListen, "Host or IP address to listen on in HTTP/SSE mode")
 	cmd.Flags().Int("port", 0, "Port to listen on for HTTP/SSE mode (0 for stdio mode)")
 	cmd.Flags().String("sse-base-url", "", "SSE public base URL to use when sending the endpoint message (e.g. https://example.com)")
 	cmd.Flags().Int("log-level", 5, "Log level (0-9)")

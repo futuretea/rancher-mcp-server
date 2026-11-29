@@ -4,10 +4,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rancher/norman/types"
 
@@ -180,5 +182,27 @@ func TestNewClientWithToken_RedactsCredentialsInErrors(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "***@") {
 		t.Fatalf("expected the redacted URL in the error, got %v", err)
+	}
+}
+
+func TestFailedDiscoveryClosesUpstreamConnection(t *testing.T) {
+	closed := make(chan struct{})
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			close(closed)
+		}
+	}
+	server.Start()
+	t.Cleanup(server.Close)
+	if _, err := NewClientWithToken(server.URL, "fixture", false); err == nil {
+		t.Fatal("expected discovery to fail with HTTP 503")
+	}
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("failed discovery left the connection open")
 	}
 }

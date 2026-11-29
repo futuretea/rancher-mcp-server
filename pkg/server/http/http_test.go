@@ -33,6 +33,7 @@ func TestServeHealthEndpoint(t *testing.T) {
 	})
 
 	cfg := &config.StaticConfig{
+		Listen:   listener.Addr().(*net.TCPAddr).IP.String(),
 		Port:     listener.Addr().(*net.TCPAddr).Port,
 		LogLevel: 0,
 	}
@@ -48,6 +49,9 @@ func TestServeHealthEndpoint(t *testing.T) {
 	defer server.Close()
 
 	httpServer := newHTTPServer(server, cfg)
+	if httpServer.Addr != listener.Addr().String() {
+		t.Fatalf("HTTP listen address = %q, want %q", httpServer.Addr, listener.Addr())
+	}
 	t.Cleanup(func() {
 		_ = httpServer.Shutdown(context.Background())
 	})

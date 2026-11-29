@@ -93,8 +93,7 @@ func resolveRequestScopedClient(
 	steveClient := steveFactory(serverURL, token, insecure)
 
 	// Create the Norman client but do not fail the whole request if it cannot be
-	// built. This mirrors static-mode behavior, where a Norman startup failure is
-	// logged but Kubernetes tools remain available. If a tool actually needs
+	// built. Kubernetes tools can still use Steve. If a tool actually needs
 	// Norman, ValidateNormanClient reports the recorded cause.
 	normanClient, normanErr := normanFactory(serverURL, token, insecure)
 	if normanErr != nil {

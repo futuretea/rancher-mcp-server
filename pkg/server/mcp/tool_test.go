@@ -44,7 +44,7 @@ func TestToolHandlerLogsArgumentKeysOnly(t *testing.T) {
 		Handler: func(_ context.Context, _ interface{}, _ map[string]interface{}) (string, error) {
 			return "ok", nil
 		},
-	})
+	}, s.clientResolver)
 
 	_, err := handler(context.Background(), mcp.CallToolRequest{
 		Params: mcp.CallToolParams{

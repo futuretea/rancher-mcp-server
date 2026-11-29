@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -53,22 +54,16 @@ func buildCapabilityStatus(configured, available bool, missingReason, unavailabl
 
 func (s *Server) capabilityStatuses() map[string]CapabilityStatus {
 	hasRancherCapability := s.configuration != nil && s.configuration.HasRancherCapability()
-	hasRancherConfig := s.configuration != nil && s.configuration.HasRancherConfig()
 	hasKubeconfigConfig := s.configuration != nil && s.configuration.HasKubeconfigConfig()
 
 	requestScoped := s.configuration != nil && s.configuration.usesRequestScopedRancherToken()
-	rancherAvailable := hasRancherCapability && (requestScoped || (s.normanClient != nil && s.normanClient.IsUsable()))
 	kubernetesAvailable := (hasRancherCapability && (requestScoped || s.steveClient != nil)) || (hasKubeconfigConfig && s.steveClient != nil)
 
-	rancherStatus := buildCapabilityStatus(hasRancherCapability, rancherAvailable, "rancher configuration missing", "rancher client unavailable")
-	kubernetesStatus := buildCapabilityStatus(hasRancherCapability || hasKubeconfigConfig, kubernetesAvailable, "kubernetes configuration missing", "kubernetes client unavailable")
-
-	// Suppress misleading "unavailable" reasons in dynamic mode where availability
-	// reflects configuration readiness rather than pre-created client usability.
-	if hasRancherCapability && !hasRancherConfig {
-		rancherStatus.Reason = ""
-		kubernetesStatus.Reason = ""
+	rancherStatus := CapabilityStatus{Configured: hasRancherCapability, Available: hasRancherCapability}
+	if !hasRancherCapability {
+		rancherStatus.Reason = "rancher configuration missing"
 	}
+	kubernetesStatus := buildCapabilityStatus(hasRancherCapability || hasKubeconfigConfig, kubernetesAvailable, "kubernetes configuration missing", "kubernetes client unavailable")
 
 	return map[string]CapabilityStatus{
 		"rancher":    rancherStatus,
@@ -83,10 +78,11 @@ func (s *Server) GetHealthStatus() HealthStatus {
 		status = "unhealthy"
 	}
 
-	return HealthStatus{
-		Status:       status,
-		Capabilities: s.capabilityStatuses(),
+	capabilities := s.capabilityStatuses()
+	if s.staticRancher != nil {
+		capabilities["rancher"] = s.staticRancher.health(context.Background())
 	}
+	return HealthStatus{Status: status, Capabilities: capabilities}
 }
 
 func (s *Server) capabilitySummary() string {
@@ -166,16 +162,10 @@ func (s *Server) clusterSourceAvailable(source string, requiresKubernetes bool) 
 		if !s.configuration.HasRancherCapability() {
 			return false, "rancher configuration missing"
 		}
-		if requiresKubernetes && (requestScoped || s.steveClient != nil) {
+		if !requiresKubernetes || requestScoped || s.steveClient != nil {
 			return true, ""
 		}
-		if !requiresKubernetes && (requestScoped || (s.normanClient != nil && s.normanClient.IsUsable())) {
-			return true, ""
-		}
-		if requiresKubernetes {
-			return false, "rancher Kubernetes client unavailable"
-		}
-		return false, "rancher client unavailable"
+		return false, "rancher Kubernetes client unavailable"
 	case "kubeconfig":
 		if !s.configuration.HasKubeconfigConfig() {
 			return false, "kubeconfig configuration missing"

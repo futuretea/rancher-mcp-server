@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -87,22 +88,47 @@ func newClient(serverURL, token, accessKey, secretKey string, insecure bool) (*C
 	// Create management client configuration
 	// Use GetNormanURL to ensure /v3 suffix regardless of user input
 	clientOpts := &clientbase.ClientOpts{
-		URL:       urlutil.GetNormanURL(serverURL),
-		AccessKey: accessKey,
-		SecretKey: secretKey,
-		TokenKey:  token,
-		Insecure:  insecure,
+		URL:        urlutil.GetNormanURL(serverURL),
+		AccessKey:  accessKey,
+		SecretKey:  secretKey,
+		TokenKey:   token,
+		Insecure:   insecure,
+		HTTPClient: &http.Client{},
 	}
 
 	// Create the management client
 	management, err := managementClient.NewClient(clientOpts)
 	if err != nil {
+		clientOpts.HTTPClient.CloseIdleConnections()
 		return nil, fmt.Errorf("failed to create management client: %w", redactURLCredentials(err, clientOpts.URL))
 	}
 
 	return &Client{
 		management: management,
 	}, nil
+}
+
+// CheckConnection probes the configured API root using this client's credentials and transport.
+func (c *Client) CheckConnection(ctx context.Context) error {
+	if !c.IsUsable() {
+		return ErrNotConfigured
+	}
+	ops := c.management.Ops
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ops.Opts.URL, nil)
+	if err != nil {
+		return err
+	}
+	ops.SetupRequest(req)
+	resp, err := ops.Client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return &clientbase.APIError{StatusCode: resp.StatusCode, Msg: resp.Status}
+	}
+	_, err = io.Copy(io.Discard, resp.Body)
+	return err
 }
 
 // Close releases resources held by the client. After Close the client must not be used.

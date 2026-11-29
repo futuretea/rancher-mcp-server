@@ -41,7 +41,7 @@ func Serve(ctx context.Context, mcpServer *mcp.Server, staticConfig *config.Stat
 		if staticConfig.RancherOAuthTokenAuth {
 			paths = "/.well-known/oauth-protected-resource, /mcp"
 		}
-		logging.Info("HTTP server starting on port %s and paths %s", staticConfig.GetPortString(), paths)
+		logging.Info("Starting HTTP server on %s with paths %s", httpServer.Addr, paths)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErr <- err
 		}

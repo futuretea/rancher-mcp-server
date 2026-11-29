@@ -10,6 +10,7 @@
 # - Prefix: RANCHER_MCP_
 # - Field name conversion: Replace hyphens and dots with underscores
 # - Examples:
+#   RANCHER_MCP_LISTEN=127.0.0.1
 #   RANCHER_MCP_PORT=8080
 #   RANCHER_MCP_SSE_BASE_URL=https://example.com
 #   RANCHER_MCP_RANCHER_SERVER_URL=https://rancher.example.com
@@ -20,6 +21,7 @@
 #   RANCHER_MCP_TOOLSETS=kubernetes,rancher
 
 # Server configuration
+listen: 127.0.0.1  # HTTP/SSE only. Use 0.0.0.0 to listen on all IPv4 interfaces.
 port: 0  # 0 means stdio mode for MCP client integration
 # For HTTP/SSE mode, set a port like 8080
 # port: 8080

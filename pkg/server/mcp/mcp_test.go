@@ -71,10 +71,9 @@ func TestNewServer(t *testing.T) {
 		t.Errorf("Expected at least 1 tool, got %d", len(tools))
 	}
 
-	// Kubernetes tools are registered when Rancher config exists. Rancher-specific
-	// tools are hidden when the Norman client cannot be initialized.
+	// Both toolsets are discoverable before the first Rancher request.
 	assertToolsPresent(t, tools, "kubernetes_get", "kubernetes_list", "kubernetes_describe", "kubernetes_events")
-	assertToolsAbsent(t, tools, "cluster_list", "project_list")
+	assertToolsPresent(t, tools, "cluster_list", "project_list")
 }
 
 func assertToolsPresent(t *testing.T, tools []string, expectedTools ...string) {
@@ -449,7 +448,7 @@ func TestMakeToolHandler_ResolvesAndClosesClient(t *testing.T) {
 		},
 	}
 
-	mcpHandler := s.makeToolHandler(tool)
+	mcpHandler := s.makeToolHandler(tool, s.clientResolver)
 	_, err = mcpHandler(context.Background(), mcp.CallToolRequest{})
 	if err != nil {
 		t.Fatalf("handler returned error: %v", err)
@@ -496,7 +495,7 @@ func TestMakeToolHandler_RequestScopedClientClosesAndDecrementsActiveCount(t *te
 		Handler: func(_ context.Context, _ interface{}, _ map[string]interface{}) (string, error) { return "", nil },
 	}
 
-	mcpHandler := s.makeToolHandler(tool)
+	mcpHandler := s.makeToolHandler(tool, s.clientResolver)
 	_, err = mcpHandler(context.Background(), mcp.CallToolRequest{})
 	if err != nil {
 		t.Fatalf("handler returned error: %v", err)
@@ -536,7 +535,7 @@ func TestMakeToolHandler_RequestScopedClientClosesOnHandlerError(t *testing.T) {
 		},
 	}
 
-	mcpHandler := s.makeToolHandler(tool)
+	mcpHandler := s.makeToolHandler(tool, s.clientResolver)
 	result, err := mcpHandler(context.Background(), mcp.CallToolRequest{})
 	if err != nil {
 		t.Fatalf("handler returned transport error: %v", err)

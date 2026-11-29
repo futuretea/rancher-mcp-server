@@ -29,6 +29,9 @@ RUN adduser -D -s /bin/sh rancher
 
 USER rancher
 
+# Keep published ports reachable from outside the container.
+ENV RANCHER_MCP_LISTEN=0.0.0.0
+
 ENTRYPOINT ["/usr/local/bin/rancher-mcp-server"]
 
 # Release image

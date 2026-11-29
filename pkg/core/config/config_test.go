@@ -189,8 +189,8 @@ func TestGetPortString(t *testing.T) {
 	if s := (&StaticConfig{Port: 0}).GetPortString(); s != "" {
 		t.Errorf("expected empty for port 0, got %q", s)
 	}
-	if s := (&StaticConfig{Port: 8080, ListOutput: "json"}).GetPortString(); s != ":8080" {
-		t.Errorf("expected ':8080', got %q", s)
+	if s := (&StaticConfig{Port: 8080, ListOutput: "json"}).GetPortString(); s != "127.0.0.1:8080" {
+		t.Errorf("expected '127.0.0.1:8080', got %q", s)
 	}
 }
 

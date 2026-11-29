@@ -3,9 +3,12 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/futuretea/rancher-mcp-server/pkg/client/steve"
@@ -14,10 +17,14 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// DefaultListen limits HTTP/SSE access to the local machine.
+const DefaultListen = "127.0.0.1"
+
 // StaticConfig represents the static configuration for the Rancher MCP Server
 type StaticConfig struct {
 	// Server configuration
-	Port int `mapstructure:"port"`
+	Listen string `mapstructure:"listen"`
+	Port   int    `mapstructure:"port"`
 
 	SSEBaseURL string `mapstructure:"sse_base_url"`
 
@@ -222,6 +229,7 @@ func (c *StaticConfig) hasStaticCredentials() bool {
 func LoadConfig(configPath string) (*StaticConfig, error) {
 	// Use the global viper instance to access bound command-line flags
 	v := viper.GetViper()
+	v.SetDefault("listen", DefaultListen)
 
 	// Set configuration file if provided
 	if configPath != "" {
@@ -248,6 +256,10 @@ func LoadConfig(configPath string) (*StaticConfig, error) {
 	config := &StaticConfig{}
 	if err := v.Unmarshal(config); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+	}
+	config.Listen = strings.TrimSpace(config.Listen)
+	if config.Port > 0 && config.Listen == "" {
+		return nil, fmt.Errorf("listen must be set when port is non-zero")
 	}
 	if configPath != "" && !allowedNamespacesOverridden {
 		config.AllowedNamespaces, err = allowedNamespacesFromYAML(configPath)
@@ -343,10 +355,10 @@ func (c *StaticConfig) HasKubeconfigConfig() bool {
 	return len(c.KubeconfigPaths) > 0
 }
 
-// GetPortString returns the port as a string in the format ":port"
+// GetPortString returns the HTTP listen address, or an empty string for stdio.
 func (c *StaticConfig) GetPortString() string {
 	if c.Port == 0 {
 		return ""
 	}
-	return fmt.Sprintf(":%d", c.Port)
+	return net.JoinHostPort(cmp.Or(c.Listen, DefaultListen), strconv.Itoa(c.Port))
 }

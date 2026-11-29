@@ -19,7 +19,8 @@ env:
 jobs:
   rancher-version-support:
     name: Rancher ${{ matrix.version }}
-    runs-on: ubuntu-latest
+    # Rancher 2.13.3 and 2.14.3 do not reach /ping on the Ubuntu 26.04 runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false

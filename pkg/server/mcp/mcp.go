@@ -43,7 +43,7 @@ type Server struct {
 	configuration      *Configuration
 	server             *server.MCPServer
 	enabledTools       []string
-	normanClient       *norman.Client
+	staticRancher      *staticRancherResolver
 	steveClient        *steve.Client
 	combinedClient     *toolset.CombinedClient
 	clientResolver     toolset.ClientResolver
@@ -125,14 +125,6 @@ func (s *Server) initializeClients() error {
 		}
 		s.combinedClient = toolset.NewCombinedClient(nil, nil, false)
 	} else {
-		// Initialize Norman client (for Rancher v3 API)
-		normanClient, normanErr := norman.NewClient(configuration.StaticConfig)
-		if normanErr != nil {
-			// Log the error but continue without Norman client
-			logging.Warn("Failed to create Norman client: %v", normanErr)
-			logging.Warn("Rancher tools will not be available")
-		}
-
 		// Initialize Steve client (for Steve API / Kubernetes resources)
 		var steveClient *steve.Client
 		if configuration.HasRancherConfig() || configuration.HasKubeconfigConfig() {
@@ -151,11 +143,12 @@ func (s *Server) initializeClients() error {
 			logging.Info("Steve client initialized for Kubernetes resources")
 		}
 
-		s.normanClient = normanClient
 		s.steveClient = steveClient
-		s.combinedClient = toolset.NewCombinedClient(normanClient, steveClient, false)
-		s.combinedClient.SetNormanError(normanErr)
+		s.combinedClient = toolset.NewCombinedClient(nil, steveClient, false)
 		s.clientResolver = &staticResolver{client: s.combinedClient}
+		if configuration.HasRancherConfig() {
+			s.staticRancher = &staticRancherResolver{config: *configuration.StaticConfig, steve: steveClient}
+		}
 	}
 
 	return nil
@@ -171,12 +164,10 @@ func (s *Server) registerTools() error {
 	}
 
 	for _, ts := range enabled {
-		if err := s.registerToolset(ts); err != nil {
-			return err
-		}
+		s.registerToolset(ts)
 	}
 
-	logging.Info("Capability summary: %s", s.capabilitySummary())
+	logging.Info("Configured tool capabilities: %s", s.capabilitySummary())
 	logging.Info("MCP server initialized with %d tools", len(s.enabledTools))
 	return nil
 }
@@ -213,19 +204,22 @@ func (s *Server) enabledToolsets(available map[string]toolset.Toolset) []toolset
 }
 
 // registerToolset registers all tools from a single toolset.
-func (s *Server) registerToolset(ts toolset.Toolset) error {
+func (s *Server) registerToolset(ts toolset.Toolset) {
+	resolver := s.clientResolver
+	if ts.GetName() == "rancher" && s.staticRancher != nil {
+		resolver = s.staticRancher
+	}
 	for _, rawTool := range ts.GetTools(s.combinedClient) {
 		tool := applyDefaultAnnotations(ts.GetName(), rawTool)
 		if !s.shouldRegisterTool(tool) {
 			continue
 		}
 
-		configuredTool := s.configureTool(tool)
-		if err := s.registerTool(configuredTool); err != nil {
-			return fmt.Errorf("failed to register tool %s: %w", tool.Tool.Name, err)
-		}
+		configured := s.configureTool(tool)
+		s.server.AddTool(configured.Tool, s.makeToolHandler(configured, resolver))
+		s.enabledTools = append(s.enabledTools, configured.Tool.Name)
+		logging.Info("Registered tool: %s", configured.Tool.Name)
 	}
-	return nil
 }
 
 // shouldRegisterTool reports whether a tool passes capability, container-operation,
@@ -329,23 +323,11 @@ func contextFunc(ctx context.Context, r *http.Request) context.Context {
 	return ctx
 }
 
-// registerTool registers a single tool with the MCP server
-func (s *Server) registerTool(tool toolset.ServerTool) error {
-	toolHandler := s.makeToolHandler(tool)
-
-	// Use the simpler AddTool method
-	s.server.AddTool(tool.Tool, toolHandler)
-	s.enabledTools = append(s.enabledTools, tool.Tool.Name)
-
-	logging.Info("Registered tool: %s", tool.Tool.Name)
-	return nil
-}
-
-func (s *Server) makeToolHandler(tool toolset.ServerTool) server.ToolHandlerFunc {
+func (s *Server) makeToolHandler(tool toolset.ServerTool, resolver toolset.ClientResolver) server.ToolHandlerFunc {
 	return server.ToolHandlerFunc(func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		logging.Debug("Tool %s called with param keys: %v", tool.Tool.Name, toolArgumentKeys(request.Params.Arguments))
 
-		resolvedClient, err := s.clientResolver.Resolve(ctx)
+		resolvedClient, err := resolver.Resolve(ctx)
 		if err != nil {
 			return NewTextResult("", err), nil
 		}

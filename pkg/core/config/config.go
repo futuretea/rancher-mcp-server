@@ -3,9 +3,12 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/futuretea/rancher-mcp-server/pkg/client/steve"
@@ -14,10 +17,14 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// DefaultHost limits HTTP/SSE access to the local machine.
+const DefaultHost = "127.0.0.1"
+
 // StaticConfig represents the static configuration for the Rancher MCP Server
 type StaticConfig struct {
 	// Server configuration
-	Port int `mapstructure:"port"`
+	Host string `mapstructure:"host"`
+	Port int    `mapstructure:"port"`
 
 	SSEBaseURL string `mapstructure:"sse_base_url"`
 
@@ -343,10 +350,10 @@ func (c *StaticConfig) HasKubeconfigConfig() bool {
 	return len(c.KubeconfigPaths) > 0
 }
 
-// GetPortString returns the port as a string in the format ":port"
+// GetPortString returns the HTTP listen address, or an empty string for stdio.
 func (c *StaticConfig) GetPortString() string {
 	if c.Port == 0 {
 		return ""
 	}
-	return fmt.Sprintf(":%d", c.Port)
+	return net.JoinHostPort(cmp.Or(c.Host, DefaultHost), strconv.Itoa(c.Port))
 }
